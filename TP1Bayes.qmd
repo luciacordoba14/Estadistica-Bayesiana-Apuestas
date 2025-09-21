@@ -1,0 +1,1067 @@
+---
+title: ""
+author: ""
+date: ""
+format: 
+  pdf:
+    code-block: true
+    code-block-bg: "#f5f5f5"
+    code-block-border-left: "#4682B4"
+    code-block-font-size: 9pt
+    include-in-header: preambulo.tex
+    fig-caption: true
+lang: es
+fontsize: 12pt
+geometry: margin=2.5cm
+---
+
+
+```{=tex}
+\begin{titlepage}
+\centering
+\vspace*{0.5cm}
+
+\includegraphics[width=0.8\textwidth]{logounr.png}
+
+\vspace{2cm}
+
+
+{\Huge\bfseries Trabajo Práctico 1 \\ ¿La gloria es el dinero? \par}
+
+\vspace{1cm}
+
+{\Large Córdoba Lucía, Gagliardi Lara, Sanchez Joaquín \par}
+
+\vspace{7cm}
+
+{\large \underline{Materia}: Estadística Bayesiana \par}
+{\large \underline{Profesores}: Capretto Tomás y Evangelista Ignacio \par}
+
+\end{titlepage}
+```
+\newpage
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE, fig.align = "center")
+
+library(ggplot2)
+library(dplyr)
+library(tidyverse)
+library(purrr)
+```
+
+# Introducción
+
+En la actualidad, un problema recurrente en los adolescentes es la participación en apuestas deportivas en línea debido a la exposición constante de publicidades y el fácil acceso a plataformas digitales de apuestas. Además, durante la adolescencia, las partes del cerebro encargadas de controlar los impulsos se encuentran inmaduras, lo que podría ocasionar conductas adictivas.
+
+La participación en las apuestas puede llegar a ser un tema sensible. Ya sea por vergüenza, desconfianza o miedo al juicio social, las personas tienden a mentir o evadir preguntas relacionadas a las apuestas. A esto se lo conoce como sesgo de respuesta, el cual representa un desafío para quienes buscan obtener datos fiables en encuestas y estudios sobre este tema.
+
+Para disminuir el sesgo de respuesta, se pueden utilizar técnicas de respuesta aleatorizadas. Las mismas garantizan la protección de datos sensibles y promueven que los encuestados respondan de manera sincera. En este tipo de técnicas, se introduce una cuota de azar para respetar la privacidad de la persona que responde.
+
+El objetivo de este informe es realizar inferencias sobre la proporción de alumnos de una escuela que apuestan en línea ($\pi_a$), a partir de diferentes formas de preguntar acerca de su participación en estas.
+
+# Efecto de la mentira en las estimaciones
+
+En primer lugar, analizaremos el efecto de la mentira en las estimaciones en el caso en que se pregunte en forma directa acerca de la participación del alumno en apuestas en línea.
+
+Dado que el parámetro a estimar es la proporción de alumnos que participan en apuestas, la cual varía entre 0 y 1 y es continua, consideramos como distribución a priori una distribución Beta de parámetros a = 1 y b = 1. La elección de estos parámetros de la distribución se debe a que no contamos con información previa y creemos que todos los valores son igualmente plausibles.
+$$\pi_a \sim \beta(1,1)$$ 
+A los encuestados se les realiza la siguiente pregunta: "¿Participaste alguna vez en apuestas deportivas en línea?", que cuenta con 2 respuestas posibles ("Sí" o "No"). Además, las respuestas de los distintos alumnos (Y) resultan independientes entre sí y con probabilidad de respuesta afirmativa constante, por lo que el total de alumnos que apuestan (T) sigue una distribución Binomial de parámetros n, que es la cantidad de encuestados, y $\pi_a$, la probabilidad de que el alumno apueste.
+$$t/\pi_a \sim Bi(n,\pi_a)$$ 
+Debido a que la distribución beta es conjugada de la verosimilitud Binomial, la distribución a posteriori del parámetro desconocido es también Beta:
+$$\pi_a/t \sim \beta (1+t; 1+n-t)$$
+En el modelo planteado anteriormente, la probabilidad que se desea estudiar, $\pi_a$, puede estar afectada si los alumnos no responden sinceramente. Es por esto que realizamos un estudio por simulación, suponiendo que el verdadero valor de $\pi_a$ es 0.4, para estudiar cómo la mentira afecta a las estimaciones realizadas. Para ello extrajimos una muestra de 100 alumnos y consideramos diferentes escenarios posibles, en donde los alumnos presentan distintos niveles de mentira (nulo, bajo, medio y alto), y analizamos la distribución a posteriori de $\pi_a$ en cada caso. La probabilidad de mentira la representamos como $\mu$, determinando para el nivel nulo $\mu=0$, para el nivel bajo de mentira $\mu=0.25$, para el nivel medio $\mu=0.5$, y para el nivel alto $\mu=0.75$.
+
+```{r, echo = TRUE}
+set.seed(2022)
+# Creamos la población de alumnos donde se asigna el valor 1 si el alumno
+# apuesta y 0 si no apuesta. 
+
+datos <- c(rep(1,400),rep(0,600))
+
+# Luego extraemos una única muestra a la que modificamos las respuestas
+# afirmativas según los diferentes niveles de mentira y calculamos la
+# proporción de "Sí".
+
+muestra <- sample(datos,100,replace = T)
+
+# Definimos los niveles de mentira
+niveles_mentira <- c(0.25, 0.5, 0.75)
+
+# Función para aplicar nivel de mentira
+mentir <- function(respuestas, prob) {
+  respuestas_modificadas <- 
+    ifelse(respuestas == 1 & runif(length(respuestas)) < prob, 0, respuestas)
+  mean(respuestas_modificadas)
+}
+
+props <- lapply(niveles_mentira, function(p) mentir(muestra, p))
+
+# Resultados
+prop1 <- mean(muestra)
+prop2 <- props[[1]]
+prop3 <- props[[2]]
+prop4 <- props[[3]]
+```
+
+Cuando los alumnos *no mienten*, la estimación puntual de la proporción de apostadores resulta ser de `r prop1`, en cambio, si los alumnos que apuestan mienten con un *nivel bajo* de mentira, dicha estimación resulta `r prop2`. Para el caso en el que los alumnos mienten con un *nivel medio* de mentira la proporción de apostadores estimada es `r prop3`, y cuando el nivel de mentira es *alto* esta resulta `r prop4`. Podemos observar que, al aumentar el nivel de mentira, la proporción estimada de alumnos que apuestan disminuye, ya que parte de los encuestados que realmente apuestan, responden que no lo hacen.
+
+Para incorporar a la información a priori del parámetro desconocido $\pi_a$, calculamos la distribución a posteriori del mismo en cada uno de los casos simulados para poder comparar las creencias actualizadas según la influencia de la mentira.
+
+```{r fig-grafico1, fig.cap="Distribución a posteriori de la proporción de apostadores según el nivel de mentira", fig.align="center", fig.height=4, fig.width=10}
+
+
+# Grilla en la que se va a evaluar la distribución a posteriori
+pi_grilla <- seq(0,1,length.out = 200)
+
+# Calculo de las distribuciones a posteriores para los diferentes casos
+posterior_1 <- dbeta(pi_grilla,1 + 100 * prop1,1 + 100 - 100 * prop1)
+posterior_2 <- dbeta(pi_grilla,1 + 100 * prop2,1 + 100 - 100 * prop2)
+posterior_3 <- dbeta(pi_grilla,1 + 100 * prop3,1 + 100 - 100 * prop3)
+posterior_4 <- dbeta(pi_grilla,1 + 100 * prop4,1 + 100 - 100 * prop4)
+
+# Creación de un data frame para usar ggplot
+datos_g1 <- data.frame(
+    valores_pi = rep(pi_grilla, times = 4),
+    posterior = c(posterior_1, posterior_2, posterior_3, posterior_4),
+    Casos = rep(c("Caso 1: μ = 0", "Caso 2: μ = 0.25", "Caso 3: μ = 0.50", "Caso 4: μ = 0.75"), each = 200)
+)
+
+colores <- c(
+  "Caso 1: μ = 0" = "seagreen",
+  "Caso 2: μ = 0.25" = "maroon1",
+  "Caso 3: μ = 0.50" = "gold1",
+  "Caso 4: μ = 0.75" = "darkviolet"
+)
+
+# Gráfico
+ggplot(datos_g1, aes(x = valores_pi, y = posterior, color = Casos)) +
+    geom_line() +
+    geom_area(aes(fill = Casos), alpha = 0.4, position = "identity") +
+    geom_vline(xintercept = 0.4, linetype = "dashed", color = "black", size = 1) +
+    scale_color_manual(values = colores) +
+    scale_fill_manual(values = colores) +
+    annotate("text", x = 0.4, y = max(datos_g1$posterior) * 0.95, 
+             label = expression(pi == 0.4), 
+             angle = 90, vjust = -0.5, hjust = 1.2, size = 4) +
+    labs(
+         x = expression(pi),
+         y = expression("p(" ~ pi ~ "| y)")) +
+    theme_bw() +
+    theme(
+          plot.title = element_text(hjust = 0.5, size = 14),
+          axis.title.x = element_text(size = 14, face = "bold"),             
+          axis.title.y = element_text(size = 14, face = "bold"),             
+          axis.text = element_text(size = 12),  
+          panel.grid.major = element_blank(),
+          panel.grid.minor = element_blank(),
+    )
+
+```
+A partir de la @fig-grafico1, se puede observar que, a medida que el nivel de mentira aumenta, la distribución de la proporción de alumnos que responden que sí apuestan se traslada hacia la izquierda; lo que significa que se subestima el valor de la misma. Además, la presencia de mentira en las respuestas afecta en la variabilidad de la distribución a posteriori de $\pi_a$: cuando el nivel de mentira es mayor, la varianza de la distribución a posteriori disminuye.
+
+Para estudiar el efecto de la mentira utilizando más datos, repetimos el procedimiento de extracción de muestras con 1000 simulaciones para cada caso.
+
+```{r, echo = TRUE}
+set.seed(2022)
+
+# 1000 simulaciones
+tot1 <- numeric(1000)
+tot2 <- numeric(1000)
+tot3 <- numeric(1000)
+tot4 <- numeric(1000)
+
+for(i in 1:1000){
+  muestra <- sample(datos,100,replace = T)
+  props <- lapply(niveles_mentira, function(p) mentir(muestra, p))
+  tot1[i] <- sum(muestra)
+  tot2[i] <- 100 * props[[1]]
+  tot3[i] <- 100 * props[[2]]
+  tot4[i] <- 100 * props[[3]]
+}
+
+
+# Nota: en cada caso, simulamos el total de respuestas afirmativas de los alumnos, ya que era conveniente a fines prácticos para cálculos posteriores. Sin embargo, cada uno de estos corresponde a una muestra de 100 alumnos, por lo que la proporción de respuestas afirmativas es fácilmente deducible (dividiendo el total por 100)
+```
+
+En cada uno de los escenarios simulados, construimos intervalos de credibilidad para la proporción de alumnos que apuestan. Luego, analizamos qué proporción de los mismos contienen al verdadero valor del parámetro supuesto para la simulación ($\pi_a$ = 0.4).
+
+```{r}
+# Intervalos de Credibilidad
+totales <- list(tot1,tot2,tot3,tot4)
+contiene_pi <- function(x){
+  ic <- qbeta(c(0.025, 0.975), 1 + x, 1 + 100 - x)
+  if(ic[1] <= 0.4 && ic[2] >= 0.4){
+    contiene_pi= 1
+  } else{contiene1_pi = 0} 
+}
+
+proporciones <- map_dbl(totales, ~ mean(map_dbl(.x, contiene_pi)))
+```
+
+En el caso de que los alumnos no mienten, la proporción de intervalos que contienen al verdadero valor del parámetro es `r proporciones[1]`. Cuando los alumnos mienten, esta proporción se ve afectada, disminuyendo en gran medida:
+
+-   Para un nivel de mentira bajo ($\mu$ = 0.25) la proporción resultó: `r proporciones[2]`
+-   Para un nivel de mentira medio ($\mu$ = 0.50) la proporción resultó: `r proporciones[3]`
+-   Para un nivel de mentira alto ($\mu$ = 0.75) la proporción resultó: `r proporciones[4]`
+
+Por lo tanto, la proporción de intervalos que contienen al valor 0.4 disminuye a medida que aumenta el nivel de mentira ya que la cantidad de alumnos que responde que apuesta es menor. Esto significa que, si se realizan las inferencias sin tener en cuenta la posibilidad de mentira en las respuestas de los alumnos, las conclusiones obtenidas serán muy distintas a la realidad.
+
+# Técnicas de respuesta aleatorizada
+
+A partir del análisis anterior, es claro que el efecto de la mentira en las respuestas de los alumnos produce sesgos en las estimaciones realizadas; por lo que una solución a dicho problema es la utilización de técnicas de respuesta aleatorizadas, en las cuales se incorpora un mecanismo aleatorio para determinar la pregunta que se le hace a cada encuestado, de manera que es posible preservar la privacidad de la persona que responde para que este responda de manera sincera. Se consideran dos métodos de respuesta aleatorizada: Método Warner y Método Greenberg.
+
+## Método Warner
+
+El método Warner es una técnica de respuesta aleatorizada que selecciona la pregunta que se le presenta al encuestado a través de un mecanismo aleatorio (por ejemplo, arrojar una moneda). Con probabilidad $p$ se le pregunta si es cierto que alguna vez participó en apuestas deportivas en línea (pregunta 1), mientras que con probabilidad $(1-p)$ se le pregunta si es cierto que nunca participó en apuestas deportivas en línea (pregunta 2). El investigador no conoce el resultado del mecanismo aleatorio por lo que no puede saber a qué pregunta está respondiendo el encuestado. Esto garantiza la protección de la información sensible. Sean:
+$$
+Y = \begin{cases}
+1 & \text{Si el alumno responde "sí"} \\
+0 & \text{Si el alumno responde "no"}
+\end{cases}
+$$
+$A$: el alumno apuesta.
+
+$A^c$: el alumno no apuesta.
+
+$\lambda_w$: probabilidad de que el alumno responda "Sí", es decir, la probabilidad de que $Y = 1$.
+
+```{=latex}
+\begin{center}
+\begin{align*}
+\lambda_w &= P(Y = 1) = P(Q_1, A) + P(Q_2, A^\text{c}) \\
+          &= P(Q_1)P(\text{A}) + P(Q_2)P(A^\text{c}) \\
+          &= p \pi_a + (1-p)(1-\pi_a)
+\end{align*}
+\end{center}
+```
+La probabilidad de que el alumno responda lo contrario, es decir, la probabilidad de que $Y = 0$, es $1 -\lambda_w$:
+```{=latex}
+\begin{align*}
+1- \lambda_w &= P(Y = 0) = P(Q_1, A^\text{c}) + P(Q_2, \text{A}) = \\
+             &=P(Q_1)P(A^\text{c}) + P(Q_2)P(\text{A}) = \\
+             &= p(1-\pi_a) + (1-p)\pi_a
+\end{align*}
+```
+La variable respuesta considerada es el total de alumnos que respondieron que si apuestan ( $t =\sum_{i=1}^{n}Y_i$). Es una variable cuantitativa discreta que puede tomar valores entre 0 y n, siendo n la cantidad de alumnos encuestados. La distribución de esta variable es Binomial con parametros n y $\lambda_w$, ya que cada uno de los alumnos tiene dos respuestas posibles ("Sí" o "No") y estas respuestas son independientes entre sí con probabilidad de respuesta afirmativa constante.
+$$t/\pi_a \sim Bi(n,\lambda_w)$$
+
+La probabilidad de respuesta afirmativa, $\lambda_w$, depende de dos parámetros: la proporción de alumnos que apuestan, $\pi_a$, y la probabilidad con la que se realiza la pregunta 1 (¿Es cierto que alguna vez participó en apuestas deportivas en línea?), $p$.
+
+El parámetro $\pi_a$ es desconocido y es el parámetro de interés en el estudio. Este representa una proporción, por lo tanto es es una variable continua que toma valores entre 0 y 1. Es por esto que elegimos como distribución a priori de $\pi_a$, una distribución Beta de parámetros a = 1 y b = 1 ya que no contamos con información previa. 
+$$\pi_a \sim Beta(1,1)$$
+
+Por su parte, el valor de $p$ es conocido, y determinado previo a la aplicación del método.
+
+Teniendo en cuenta la teoría de Inferencia Bayesiana, el posterior exacto para la proporción de alumnos que apuestan, $\pi_a$, es:
+$$
+p(\pi_a/T=t) = \frac{p(\pi_a)p(t/\pi_a)}{p(t)} = \frac{p(\pi_a)p(t/\pi_a)}{\int p(\pi_a)p(t/\pi_a)d\pi_a} = \frac{\binom{n}{t}(\lambda_w(\pi_a))^{t}(1-\lambda_w(\pi_a))^{(n-t)}}{\int \binom{n}{t}(\lambda_w(\pi_a))^{t}(1-\lambda_w(\pi_a))^{(n-t)}d\pi_a} = \frac{N(\pi_a)}{Z}
+$$
+donde $N(\pi_a)=(\lambda_w(\pi_a))^{t}(1-\lambda_w(\pi_a))^{(n-t)}=(p \pi_a + (1-p)(1-\pi_a))^{t}(p(1-\pi_a) + (1-p)\pi_a)^{(n-t)}$ y Z es la constante de normalización calculada como:
+```{=latex}
+\begin{align*}
+Z &=\int_0^1  [\lambda_w(\pi_a)]^t [1-\lambda_w(\pi_a)]^{n-t} d\pi_a 
+      \overset{(1)}{=} \\
+     =&\int_{1-p}^p \frac{u^t (1-u)^{n-t}}{2p-1} \, du = \int_p^{1-p} \frac{u^t (1-u)^{n-t}}{1-2p} \, du = \\
+     =&\frac{1}{1-2p} \left[ \int_0^{1-p} u^t (1-u)^{n-t} \, du - \int_0^p u^t (1-u)^{n-t} \, du \right] = \\
+     = &\frac{ \beta(1-p, y+1, n-y+1) - \beta(p, y+1, n-y+1) }{1-2p}
+\end{align*}
+```
+$(1)$ Se plantea una sustitución, donde:
+
+```{=latex}
+\begin{align*}
+u = \lambda_w(\pi_a) \Rightarrow \frac{du}{d\pi_a} = 2p - 1 \\
+\pi_a = 0 \Rightarrow u = 1 - p \\
+\pi_a = 1 \Rightarrow u = p
+\end{align*}
+```
+
+```{r}
+# Constante de normalización
+Z <- function(t,n,p){
+  beta_incompleta <- function(u) u^(t + 1 - 1) * (1 - u)^(n - t + 1 - 1)
+  dif <- integrate(beta_incompleta, lower = 0, upper = 1 - p)$value
+  dif1 <- integrate(beta_incompleta, lower = 0, upper = p)$value
+  integral <- (dif - dif1)/(1 - 2 * p)
+  return(integral)
+}
+```
+
+Como fue mencionado anteriormente, uno de los parámetros que influye en la probabilidad de respuesta afirmativa, $\lambda_w$, es la probabilidad de responder a la pregunta 1 (¿Es cierto que alguna vez participó en apuestas deportivas en línea?), cuyo valor es determinado por los investigadores previo a la implementación del método. Para estudiar su impacto en las inferencias sobre la proporción de alumnos que apuestan en línea, calculamos el posterior para el parámetro $\pi_a$ para diferentes valores de $p$ (0.1, 0.3, 0.4, 0.6, 0.9) a partir a una misma muestra.
+
+```{r, echo = T}
+set.seed(2022)
+
+# Creamos la población de alumnos donde se asigna el valor 1 si el alumno
+# apuesta y 0 si no apuesta. 
+datos <- c(rep(1,400),rep(0,600))
+n <- 100
+p <- c(0.1,0.3,0.4,0.6,0.9)
+
+# Extraemos una única muestra
+muestra_warner <- sample(datos,n,replace = T)
+
+# Creamos un vector t para que luego en cada elemento de él se encuentre el total de alumnos que responden que "Sí"
+t <- numeric(length(p))
+
+pi_grilla <- seq(0,1,length.out = 200)
+
+for(j in 1:length(p)){
+  pregunta <- rbinom(100,1,p[j]) # determina si responde la pregunta 1 o 2
+  respuesta_final <- numeric(100) 
+    for(i in 1:100){
+      if(pregunta[i] == "0" & muestra_warner[i] == "0"){
+        respuesta_final[i] <- 1 # si al alumno le toca la pregunta 2 y no apuesta entonces responde "Sí"
+        } else if(pregunta[i] == "0" & muestra_warner[i] == "1"){
+        respuesta_final[i] <- 0 # si al alumno le toca la pregunta 2 y apuesta entonces responde "Sí"
+        } else{
+        respuesta_final[i] <- muestra_warner[i]
+    }
+  }
+t[j] <- sum(respuesta_final) 
+}
+```
+
+```{r}
+# Función para calcular el posterior para un solo valor de p y t
+calcular_posterior <- function(pi_a, p, t, n) {
+  lambda <- pi_a * p + (1 - pi_a) * (1 - p)
+  numerador <- lambda^t * (1 - lambda)^(n - t)
+  posterior <- numerador / Z(t, n, p)
+  return(posterior)
+}
+
+# Aplicamos la función para cada combinación de p y t
+vector_posteriorw <- map2(p, t, ~ calcular_posterior(pi_grilla, .x, .y, n)) %>%
+  unlist()
+```
+
+```{r fig-grafico2, fig.cap="Distribución a posteriori de la proporción de apostadores según la probabilidad p", fig.align="center", fig.height=4, fig.width=10}
+
+# Gráfico de la distribución a posteriori
+datos_g2 <- data.frame(
+    valor_pi = rep(pi_grilla, times = length(pi_grilla)),
+    posterior = vector_posteriorw,
+    valor_p = rep(c("0.1","0.3","0.4","0.6","0.9"),each = length(pi_grilla))
+)
+ggplot(datos_g2, aes(x = valor_pi, y = posterior, color = valor_p)) +
+    geom_line() +
+    geom_vline(xintercept = 0.4, linetype = "dashed", color = "black", size = 1)+
+    geom_area(aes(fill = valor_p),alpha = 0.4, position = "identity") +
+    annotate("text", x = 0.4, y = max(datos_g2$posterior) * 0.95, 
+             label = expression(pi == 0.4), 
+             angle = 90, vjust = -0.5, hjust = 1.2, size = 3.5) +
+    labs(
+         x = expression(pi),
+         y = expression("p(" ~ pi ~ "| y)"),
+        color = "Probabilidad pregunta 1",
+        fill = "Probabilidad pregunta 1") +
+    theme_bw() +
+    theme(
+        plot.title = element_text(hjust = 0.5, size = 14),
+        axis.title.x = element_text(size = 14, face = "bold"),             
+        axis.title.y = element_text(size = 14, face = "bold"),             
+        axis.text = element_text(size = 12), 
+        panel.grid.major = element_blank(),
+        panel.grid.minor = element_blank(),
+    )
+```
+La variabilidad en las distribuciones graficadas en la @fig-grafico2 para valores de $p$ más cercanos a los extremos es menor porque las distribuciones a posteriori están más concentradas (tienen menor varianza). Esto ocurre ya que, si la probabilidad con la que se realiza una de las preguntas es muy grande (o muy chica), la mayoría de las respuestas de los alumnos estarán asociadas a dicha pregunta (o a la contraria) y la incertidumbre epistémica (debido al desconocimiento de la pregunta realizada) se reduce. 
+
+En contraposición, las distribuciones correspondientes a valores de $p$ más cercanos a 0.5 presentan una mayor variabilidad ya que cada una de las respuestas podría haber venido de cualquiera de las dos preguntas. Así, por ejemplo, al obtener una respuesta afirmativa, es casi igualmente probable que se deba a un alumno que apuesta y se le realiza la pregunta 1, como a uno que no lo hace y se le realiza la pregunta 2, introduciendo gran incertidumbre en las estimaciones. El caso extremo ocurre cuando $p = 0.5$, situación completamente desfavorable.
+
+Por otra parte, cuando  $p = 0. 3$  la variabilidad es intermedia con respecto a los 2 casos anteriores y, posiblemente, ocurra lo mismo para $p=0.7$ ya que se encuentra a la misma distancia del 0.5 y, por lo tanto, aportan información similar.
+
+Con respecto a los valores centrales de cada una de las distribuciones, no es posible realizar ninguna conclusión definitiva porque los resultados fueron obtenidos de una única muestra; como el prior es uniforme, el centro de la distribución a posteriori será el mismo que la media de los datos observados, por lo que depende de la muestra obtenida. Es decir, si se extrae una nueva muestra, el centro de las distribuciones a posteriori cambiará.
+
+Esto permite concluir que la estimación de la distribución a posteriori de la verdadera proporción de alumnos que apuestan depende fuertemente de la probabilidad de la pregunta 1.
+
+Para poder observar el comportamiento de la distribución a posteriori de la probabilidad $\pi_a$, con respecto a distintos valores de $p$, simulamos 200 muestras para cada valor a comparar, obtenemos la distribución a posteriori para cada una (en base a un prior uniforme) y las graficamos de manera conjunta.
+
+```{r, fig.show='hide'}
+set.seed(2022)
+
+pi_a <- 0.4
+n <- 100
+
+# Función que calcula i posteriors para un p dado y pi_a dado
+calculate_posterior <- function(i, p, pi_a) {
+  # Calculo de la muestra
+  lambda <- p * pi_a + (1 - p) * (1 - pi_a)
+  t <- rbinom(1, n, lambda)
+  
+  pi_grid <- seq(0, 1, length.out = 200)
+  
+  lambda_grid <- p * pi_grid + (1 - p) * (1 - pi_grid)
+  denominador <- (pbeta(1 - p, t + 1, n - t + 1) * beta(t + 1, n - t + 1) - 
+                    pbeta(p, t + 1, n - t + 1) * beta(t + 1, n - t + 1)) / (1 - 2 * p)
+  posterior <- lambda_grid^t * (1 - lambda_grid)^(n - t) / denominador
+  tabla_7 <- tibble(i = i, pi = pi_grid, posterior = posterior, p = p, t = t)
+  return(tabla_7)
+}
+
+
+# CASO 1
+resultados <- lapply(1:200, function(i) calculate_posterior(i, 0.1,pi_a))
+datos <- bind_rows(resultados)  # O do.call(rbind, resultados) si no tenés dplyr
+
+# Visualización
+ggplot(datos) +
+  geom_line(aes(x = pi, y = posterior, group = i), alpha = 0.3)+
+    geom_vline(xintercept = 0.4, linetype = "dashed", color = "black", size = 1)
+
+
+# CASO 2
+resultados <- lapply(1:200, function(i) calculate_posterior(i, 0.3,pi_a))
+datos <- bind_rows(resultados)  # O do.call(rbind, resultados) si no tenés dplyr
+
+# Visualización
+ggplot(datos) +
+  geom_line(aes(x = pi, y = posterior, group = i), alpha = 0.3)+
+    geom_vline(xintercept = 0.4, linetype = "dashed", color = "black", size = 1)
+
+# CASO 3
+resultados <- lapply(1:200, function(i) calculate_posterior(i, 0.4,pi_a))
+datos <- bind_rows(resultados)  # O do.call(rbind, resultados) si no tenés dplyr
+
+# Visualización
+ggplot(datos) +
+  geom_line(aes(x = pi, y = posterior, group = i), alpha = 0.3)+
+    geom_vline(xintercept = 0.4, linetype = "dashed", color = "black", size = 1)
+
+# CASO 4
+resultados <- lapply(1:200, function(i) calculate_posterior(i, 0.6,pi_a))
+datos <- bind_rows(resultados)  # O do.call(rbind, resultados) si no tenés dplyr
+
+# Visualización
+ggplot(datos) +
+  geom_line(aes(x = pi, y = posterior, group = i), alpha = 0.3)+
+    geom_vline(xintercept = 0.4, linetype = "dashed", color = "black", size = 1)
+
+# CASO 5
+resultados <- lapply(1:200, function(i) calculate_posterior(i, 0.9,pi_a))
+datos <- bind_rows(resultados)  # O do.call(rbind, resultados) si no tenés dplyr
+
+# Visualización
+ggplot(datos) +
+  geom_line(aes(x = pi, y = posterior, group = i), alpha = 0.3)+
+    geom_vline(xintercept = 0.4, linetype = "dashed", color = "black", size = 1)
+
+valores_p <- c(0.1, 0.3, 0.4, 0.6, 0.9)
+
+# Usamos lapply anidado
+resultados <- lapply(valores_p, function(p) {
+  lapply(1:200, function(i) calculate_posterior(i, p, pi_a))
+})
+```
+```{r fig-grafico3, fig.cap="Distribuciones a posteriori para distintos valores de p", fig.align="center", fig.height=6, fig.width=10}
+
+# Aplanamos la lista y combinamos
+datos_todos <- bind_rows(unlist(resultados, recursive = FALSE))
+
+p <-  c(0.1, 0.3, 0.4, 0.6, 0.9)
+
+datos_todos$p <- factor(datos_todos$p, 
+                        levels = sort(unique(datos_todos$p)), 
+                        labels = paste0("p = ", sort(unique(datos_todos$p))))
+
+ggplot(datos_todos) +
+  geom_line(aes(x = pi, y = posterior, group = i), alpha = 0.3, color = "steelblue") +
+  geom_vline(xintercept = 0.4, linetype = "dashed", color = "black", size = 1) +
+  facet_wrap(~ p) +
+  labs(
+       x = expression(pi),
+       y = expression("p(" ~ pi ~ "| y)")) +
+  theme_bw() +
+theme(
+  plot.title = element_text(hjust = 0.5, size = 18),
+  axis.title.x = element_text(size = 14, face = "bold"),             
+  axis.title.y = element_text(size = 14, face = "bold"),             
+  axis.text = element_text(size = 12),                              
+  panel.grid.major = element_blank(),
+  panel.grid.minor = element_blank(),
+  strip.background = element_rect(fill = "steelblue", color = NA),
+  strip.text = element_text(color = "white", size = 12, face = "bold")
+)
+```
+A partir de la @fig-grafico3 notamos que, con respecto a la variabilidad, ocurre lo mismo que en el caso de una única muestra: cuando $p$ se aleja de 0.5, las distribuciones a posteriori son más concentradas, mientras que cuando $p$ se acerca a 0.5, presentan mayor dispersión.
+
+Además, se puede notar que los distintos valores de $p$ provocan distribuciones a posteriori con mayor o menor incertidumbre. Para valores de $p$ cercanos a los extremos, como $p=0.1$ y $p=0.9$, las modas de las distribuciones a posteriori graficadas cubren un intervalo menor que para el caso de valores de $p$ más cercanos a 0.5. Esto es así ya que, al realizar una de las preguntas con mayor probabilidad, es más fácil aprovechar la información de las respuestas obtenidas para la estimación de la probabilidad deseada. 
+
+Los resultados anteriores se realizaron suponiendo que el verdadero valor de la proporción de alumnos que apuesta es 0.4. Sin embargo, este dato no está disponible en la realidad. Para estudiar cómo influye el verdadero valor del parámetro $\pi_a$ en las estimaciones realizadas, repetimos las inferencias suponiendo diferentes valores de la proporción de alumnos que apuestan.
+
+```{r}
+caption_grafico4 <- paste0("Distribución a posteriori para distintos valores de p suponiendo $\\pi = ", pi_a[1], "$")
+```
+
+
+```{r fig-grafico4, fig.cap=caption_grafico4, fig.align="center", fig.height=6, fig.width=10}
+
+set.seed(2022)
+
+pi_a <- c(0.2, 0.6, 0.8)
+n <- 100
+valores_p <- c(0.1, 0.3, 0.4, 0.6, 0.9)
+
+# Función que calcula i posteriors para un p dado y pi_a dado
+calculate_posterior <- function(i, p, pi_a) {
+  lambda <- p * pi_a + (1 - p) * (1 - pi_a)
+  t <- rbinom(1, n, lambda)
+  pi_grid <- seq(0, 1, length.out = 200)
+  lambda_grid <- p * pi_grid + (1 - p) * (1 - pi_grid)
+  denominador <- (pbeta(1 - p, t + 1, n - t + 1) * beta(t + 1, n - t + 1) - 
+                    pbeta(p, t + 1, n - t + 1) * beta(t + 1, n - t + 1)) / (1 - 2 * p)
+  posterior <- lambda_grid^t * (1 - lambda_grid)^(n - t) / denominador
+  tibble(i = i, pi = pi_grid, posterior = posterior, p = p, t = t)
+}
+
+# ----------- Obtener el valor máximo común en los tres casos -----------
+max_posterior <- numeric()
+
+for (j in 1:3) {
+  resultados_temp <- lapply(valores_p, function(p) {
+    lapply(1:200, function(i) calculate_posterior(i, p, pi_a[j]))
+  })
+  datos_temp <- bind_rows(unlist(resultados_temp, recursive = FALSE))
+  max_posterior[j] <- max(datos_temp$posterior, na.rm = TRUE)
+}
+
+max_y <- max(max_posterior)
+
+# ----------- CASO 1 -----------
+resultados <- lapply(valores_p, function(p) {
+  lapply(1:200, function(i) calculate_posterior(i, p, pi_a[1]))
+})
+datos_todos <- bind_rows(unlist(resultados, recursive = FALSE))
+datos_todos$p <- factor(datos_todos$p, levels = sort(unique(datos_todos$p)),
+                        labels = paste0("p = ", sort(unique(datos_todos$p))))
+
+ggplot(datos_todos) +
+  geom_line(aes(x = pi, y = posterior, group = i), alpha = 0.3, color = "steelblue") +
+  geom_vline(xintercept = 0.2, linetype = "dashed", color = "black", size = 1) +
+  facet_wrap(~ p) +
+  ylim(0, max_y) +
+  labs(
+       x = expression(pi),
+       y = expression("p(" ~ pi ~ "| y)")) +
+  theme_bw() +
+  theme(
+    plot.title = element_text(hjust = 0.5, size = 18, face = "bold"),
+    axis.title.x = element_text(size = 14, face = "bold"),
+    axis.title.y = element_text(size = 14, face = "bold"),
+    axis.text = element_text(size = 12),
+    panel.grid.major = element_blank(),
+    panel.grid.minor = element_blank(),
+    strip.background = element_rect(fill = "steelblue", color = NA),
+    strip.text = element_text(color = "white", size = 12, face = "bold")
+  )
+```
+
+```{r}
+caption_grafico5 <- paste0("Distribución a posteriori para distintos valores de p suponiendo $\\pi = ", pi_a[2], "$")
+```
+
+```{r fig-grafico5, fig.cap=caption_grafico5, fig.align="center", fig.height=6, fig.width=10}
+# ----------- CASO 2 -----------
+resultados <- lapply(valores_p, function(p) {
+  lapply(1:200, function(i) calculate_posterior(i, p, pi_a[2]))
+})
+datos_todos <- bind_rows(unlist(resultados, recursive = FALSE))
+datos_todos$p <- factor(datos_todos$p, levels = sort(unique(datos_todos$p)),
+                        labels = paste0("p = ", sort(unique(datos_todos$p))))
+
+ggplot(datos_todos) +
+  geom_line(aes(x = pi, y = posterior, group = i), alpha = 0.3, color = "steelblue") +
+  geom_vline(xintercept = 0.6, linetype = "dashed", color = "black", size = 1) +
+  facet_wrap(~ p) +
+  ylim(0, max_y) +
+  labs(
+       x = expression(pi),
+       y = expression("p(" ~ pi ~ "| y)")) +
+  theme_bw() +
+  theme(
+    plot.title = element_text(hjust = 0.5, size = 18, face = "bold"),
+    axis.title.x = element_text(size = 14, face = "bold"),
+    axis.title.y = element_text(size = 14, face = "bold"),
+    axis.text = element_text(size = 12),
+    panel.grid.major = element_blank(),
+    panel.grid.minor = element_blank(),
+    strip.background = element_rect(fill = "steelblue", color = NA),
+    strip.text = element_text(color = "white", size = 12, face = "bold")
+  )
+```
+
+```{r}
+caption_grafico6 <- paste0("Distribución a posteriori para distintos valores de p suponiendo $\\pi = ", pi_a[3], "$")
+```
+
+```{r fig-grafico6, fig.cap=caption_grafico6, fig.align="center", fig.height=6, fig.width=10}
+# ----------- CASO 3 -----------
+resultados <- lapply(valores_p, function(p) {
+  lapply(1:200, function(i) calculate_posterior(i, p, pi_a[3]))
+})
+datos_todos <- bind_rows(unlist(resultados, recursive = FALSE))
+datos_todos$p <- factor(datos_todos$p, levels = sort(unique(datos_todos$p)),
+                        labels = paste0("p = ", sort(unique(datos_todos$p))))
+
+ggplot(datos_todos) +
+  geom_line(aes(x = pi, y = posterior, group = i), alpha = 0.3, color = "steelblue") +
+  geom_vline(xintercept = 0.8, linetype = "dashed", color = "black", size = 1) +
+  facet_wrap(~ p) +
+  ylim(0, max_y) +
+  labs(
+       x = expression(pi),
+       y = expression("p(" ~ pi ~ "| y)")) +
+  theme_bw() +
+  theme(
+    plot.title = element_text(hjust = 0.5, size = 18, face = "bold"),
+    axis.title.x = element_text(size = 14, face = "bold"),
+    axis.title.y = element_text(size = 14, face = "bold"),
+    axis.text = element_text(size = 12),
+    panel.grid.major = element_blank(),
+    panel.grid.minor = element_blank(),
+    strip.background = element_rect(fill = "steelblue", color = NA),
+    strip.text = element_text(color = "white", size = 12, face = "bold")
+  )
+```
+
+\newpage
+Las @fig-grafico4, @fig-grafico5 y @fig-grafico6 permiten observar como para los diferentes valor de la proporción de apostadores, $\pi_a$, la influencia de la probabilidad de responder la pregunta 1, $p$, es similar. Es decir, el comportamiento de la distribución a posteriori se ve afectado por $p$ de la misma manera sin importar el verdadero valor de $\pi_a$.
+
+Todos los resultados anteriores se obtuvieron bajo el supuesto inicial de que la proporción de apostadores se distribuye de manera uniforme. Sin embargo, la distribución a priori podría ser diferente. Por esta razón, decidimos crear una función en R para realizar inferencias, en forma aproximada, utilizando una distribución Beta como prior, que no necesariamente es uniforme.
+
+[Los parámetros de la función son]{.underline}:
+
+-   a_prior: pseudo-éxitos de la creencia inicial
+-   b_prior: pseudo-fracasos de la creencia inicial
+-   t: números de respuestas afirmativas obtenidas en una muestra
+-   n: tamaño de la muestra
+-   p: probabilidad de realizar la pregunta 1
+```{r, echo = T}
+generar_posterior <- function(a_prior,b_prior,t,n,p){
+  pi_grilla <- seq(0, 1, length.out = 200)
+  prior_ <- dbeta(pi_grilla, a_prior, b_prior)
+  prior <- prior_ / sum(prior_) # para que sea función de probabilidad
+
+  likelihood <- dbinom(t, n, pi_grilla * p + (1 - pi_grilla) * (1 - p))
+  
+  posterior_ <- prior * likelihood
+  posterior <- posterior_ / sum(posterior_)
+  return(posterior)
+}
+```
+
+## Método Greenberg
+
+El método Greenberg es un mecanismo de respuesta aleatorizada, al igual que el método Warner, pero en este caso las preguntas que se realizan son diferentes. Con probabilidad $p$ se pregunta al alumno si es cierto que alguna vez participó en apuestas deportivas en línea (pregunta 1), y con probabilidad $1-p$ se le pregunta si nació en un mes de 31 días (pregunta 2). De esta manera, al realizar la pregunta 1 se obtiene información sobre la pertenencia del alumno a una categoría A (alumnos que realizan apuestas deportivas en línea), cuya proporción en la población es desconocida y es sobre la cual se quieren realizar inferencias; mientras que al realizar la segunda pregunta, se determina la pertenencia a una categoría B (alumnos nacidos en un mes de 31 días), para la cual la proporción poblacional es conocida ($\pi_b=7/12$).
+Sea la variable:
+$$
+Y = \begin{cases}
+1 & \text{Si el alumno responde "sí"} \\
+0 & \text{Si el alumno responde "no"}
+\end{cases}
+$$
+Se consideran los eventos:
+
+$A$: el alumno apuesta
+
+$A^c$: el alumno no apuesta
+
+$B$: el cumpleaños del alumno es en un mes de 31 días 
+
+$B^c$: el cumpleaños del alumno no es en un mes de 31 días
+
+$\lambda_g$ es la probabilidad de que el alumno "Sí", es decir, la probabilidad de que Y = 1.
+```{=latex}
+\begin{align*}
+\lambda_g &= P(Y = 1) = P(Q_1, A) + P(Q_2, B) = \\
+          &= P(Q_1)P(A) + P(Q_2)P(B) = \\
+          &= p \pi_a + (1-p)\pi_b = \\
+          &= p \pi_a + (1-p) \frac{7}{12}
+\end{align*}
+```
+
+La probabilidad de que el alumno responda "No" es 1 - $\lambda_g$, es decir, la probabilidad que $Y=0$:
+```{=latex}
+\begin{align*}
+1 - \lambda_g &= P(Y = 0) = P(Q_1, A^c) + P(Q_2, B^c) = \\
+              &= P(Q_1)P(A^c) + P(Q_2)P(B^c) = \\
+              &= p(1 - \pi_a) + (1 - p)(1 - \pi_b) = \\
+              &= p(1 - \pi_a) + (1 - p) \frac{5}{12}
+\end{align*}
+```
+La variable respuesta considerada es el total de alumnos que respondieron "Sí" ($t =\sum_{i=1}^{n}Y_i$). Esta variable contabiliza la cantidad de respuestas afirmativas en n preguntas realizadas de forma independiente, y cada una con dos respuestas posibles ("Sí" o "No"), con probabilidad de respuesta afirmativa constante. Es por esto que se trata de una variable con distribución Binomial, de parámetros n, cantidad de alumnos encuestados, y $\lambda_g$, la probabilidad de que un alumno responda afirmativamente.
+$$t/\pi_a \sim Bi(n,\lambda_g)$$
+
+La probabilidad $\lambda_g$ depende del parámetro $p$, el cual es conocido y determinado previo a la aplicación del método, y de las probabilidades $\pi_a$, desconocida, y $\pi_b$, conocida. Las inferencias se realizan sobre $\pi_a$, variable continua en el intervalo (0,1), por lo que una distribución a priori adecuada para la misma es la distribución Beta, con parámetros a y b elegidos de forma tal que reflejen la creencia inicial del mismo.
+$$\pi_a \sim Beta(a,b)$$
+
+Si no se tiene ningún conocimiento acerca de la distribución del parámetro, se puede proponer como creencia inicial la distribución uniforme. Sin embargo, la distribución a priori podría ser diferente. Por esta razón, decidimos crear una función en R para realizar inferencias, en forma aproximada, utilizando una distribución Beta como prior, que no necesariamente es uniforme.
+
+[Los parámetros de la función son]{.underline}:
+
+-   a_prior: pseudo-éxitos de la creencia inicial
+-   b_prior: pseudo-fracasos de la creencia inicial
+-   t: números de respuestas afirmativas obtenidas en una muestra
+-   n: tamaño de la muestra
+-   p: probabilidad de realizar la pregunta 1
+-   p2: probabilidad de pertenecer a la categoría B de la pregunta 2
+
+```{r, echo = T}
+generar_posterior_g <- function(a_prior,b_prior,t,n,p,p2){
+  pi_grilla <- seq(0, 1, length.out = 200)
+  prior_ <- dbeta(pi_grilla, a_prior, b_prior)
+  prior <- prior_ / sum(prior_) # para que sea función de probabilidad
+
+  likelihood <- dbinom(t, n, pi_grilla * p + (1 - p) * p2)
+  
+  posterior_ <- prior * likelihood
+  posterior <- posterior_ / sum(posterior_)
+  return(posterior)
+}
+```
+
+# Comparación de los resultados
+
+Como paso final, comparamos todos los escenarios planteados a lo largo del informe, para analizar de forma conjunta la influencia de diferentes factores en las inferencias realizadas, y cuál de las opciones permite obtener mejores resultados. Para esto simulamos la obtención de una muestra para el caso en que los estudiantes no mienten, mienten con tres niveles de mentira (bajo, medio y alto), se utiliza el método de Werner  y se utiliza el método de Greenberg. 
+
+En todos los casos suponemos que el valor poblacional de $\pi_a$ es 0.4, y, en los mecanismos de respuesta aleatorizada, la probabilidad $p$ (realizar la pegunta 1) es 0.3.
+
+```{r, echo = T}
+set.seed(2022)
+
+n <- 100
+pi_a <- 0.4
+p <- 0.3
+p2 <- 7/12
+
+datos <- c(rep(1,400),rep(0,600))
+
+# Extracción de una única muestra
+muestra <- sample(datos,n,replace = TRUE)
+
+# Definición de los niveles de mentira
+niveles_mentira <- c(0.25, 0.5, 0.75)
+
+# Función para aplicar nivel de mentira
+mentir <- function(respuestas, prob) {
+  respuestas_modificadas <- ifelse(respuestas == 1 & runif(length(respuestas)) < prob, 0, respuestas)
+  mean(respuestas_modificadas)
+}
+
+props <- lapply(niveles_mentira, function(p) mentir(muestra, p))
+
+# Resultados para los diferentes niveles de mentira
+prop1 <- mean(muestra)
+prop2 <- props[[1]]
+prop3 <- props[[2]]
+prop4 <- props[[3]]
+
+# Método Warner
+muestra_warner <- muestra
+
+pi_grilla <- seq(0,1,length.out = 200)
+
+pregunta <- rbinom(100,1,p)
+respuesta_final <- numeric(100)
+
+# Cambio de respuesta según la pregunta realizada
+for(i in 1:100){
+  if(pregunta[i]=="0"& muestra_warner[i]=="0"){
+      respuesta_final[i] <- 1
+      } else if(pregunta[i]=="0" & muestra_warner[i]=="1"){
+      respuesta_final[i] <- 0
+      } else{
+      respuesta_final[i] <- muestra_warner[i]
+    }
+  }
+t <- sum(respuesta_final)
+
+# Método Greenberg
+muestra_greenberg <- muestra
+
+pregunta_g <- rbinom(100,1,p) # el 0 representa a la pregunta 2 y el 1  a la pregunta 1
+respuesta_final_g <- numeric(100)
+
+for(i in 1:100){
+  if(pregunta_g[i] == "0"){ 
+    u = runif(1)
+    if(u < 7/12){
+      respuesta_final_g[i] <- 1
+    } else {
+      respuesta_final_g[i] <- 0
+    } 
+  } else {
+      respuesta_final_g[i] <- muestra_greenberg[i]
+    }
+}
+t_g <- sum(respuesta_final_g)
+```
+
+
+```{r fig-grafico7, fig.cap="Distribución a posteriori de la proporición de apostadores para diferentes métodos", fig.align="center", fig.height=4, fig.width=10}
+
+# Calculo de los 4 posteriors
+pi_grilla <- seq(0,1,length.out = 200)
+
+posterior_1 <- dbeta(pi_grilla,1 + 100 * prop1,1 + 100 - 100 * prop1)
+posterior_2 <- dbeta(pi_grilla,1 + 100 * prop2,1 + 100 - 100 * prop2)
+posterior_3 <- dbeta(pi_grilla,1 + 100 * prop3,1 + 100 - 100 * prop3)
+posterior_4 <- dbeta(pi_grilla,1 + 100 * prop4,1 + 100 - 100 * prop4)
+
+#Calculo del posterior W
+lambda_w <- pi_grilla * p + (1 - pi_grilla) * (1 - p)
+numerador_w <- lambda_w^t * (1 - lambda_w)^(n - t)
+posterior_w <- numerador_w/Z(t,n,p)
+
+# Calculo del posterior G
+posterior_g <- generar_posterior_g(1,1,t_g,n,p,p2)
+
+# Creación de un data frame para usar ggplot
+datos_g3 <- data.frame(
+    p = rep(pi_grilla, times = 6),
+    posterior = c(posterior_1, posterior_2, posterior_3, posterior_4,posterior_w, 200*posterior_g),
+    Casos = rep(c("Caso 1: μ = 0", "Caso 2: μ = 0.25", "Caso 3: μ = 0.50", "Caso 4: μ = 0.75","Método Greenberg", "Método Warner"), each = 200)
+)
+
+#Colores
+colores <- c(
+  "Caso 1: μ = 0" = "seagreen",
+  "Caso 2: μ = 0.25" = "maroon1",
+  "Caso 3: μ = 0.50" = "gold1",
+  "Caso 4: μ = 0.75" = "darkviolet",
+  "Método Greenberg" = "royalblue4",
+  "Método Warner" = "darkorange1"
+)
+
+# Gráfico
+ggplot(datos_g3, aes(x = p, y = posterior, color = Casos)) +
+  geom_line() +
+  geom_area(aes(fill = Casos), alpha = 0.4, position = "identity") +
+  geom_vline(xintercept = 0.4, linetype = "dashed", color = "black", linewidth = 1) +
+  scale_color_manual(values = colores) +
+  scale_fill_manual(values = colores) +
+  annotate("text", x = 0.4, y = max(datos_g1$posterior) * 0.95, 
+             label = expression(pi == 0.4), 
+             angle = 90, vjust = -0.5, hjust = 1.2, size = 4) +
+    labs(
+         x = expression(pi),
+         y = expression("p(" ~ pi ~ "| y)")) +
+    theme_bw() +
+    theme(
+          plot.title = element_text(hjust = 0.5, size = 14),
+          axis.title.x = element_text(size = 14, face = "bold"),             
+          axis.title.y = element_text(size = 14, face = "bold"),             
+          axis.text = element_text(size = 12),  
+          panel.grid.major = element_blank(),
+          panel.grid.minor = element_blank(),
+    )
+```
+A partir de la @fig-grafico7 podemos observar que usar técnicas de respuesta aleatorizada aumenta la variabilidad de la distribución a posteriori, pero a pesar de esto, el valor central (la moda) está más cercano al verdadero valor de $\pi_a$. 
+ 
+Los resultados anteriores fueron obtenidos a partir de una única muestra, por lo que no es posible afirmar que lo observado se repita en caso de trabajar con muestras diferentes. Es por esto que, para evaluar las inferencias de forma más adecuada, realizamos 1000 simulaciones de cada uno de los casos, y analizamos lo que ocurre de manera general.
+
+```{r, echo=T}
+set.seed(2022)
+
+#Parámetros
+n <- 100
+pi_a <- 0.4
+p <- 0.3
+p2 <- 7/12
+
+datos <- c(rep(1,400),rep(0,600))
+
+# Definimos los niveles de mentira
+niveles_mentira <- c(0.25, 0.5, 0.75)
+
+t_caso1 <- numeric(1000)
+t_caso2 <- numeric(1000)
+t_caso3 <- numeric(1000)
+t_caso4 <- numeric(1000)
+t_w <- numeric(1000)
+t_g <- numeric(1000)
+
+for(i in 1:1000){
+  muestra <- sample(datos,100,replace = T)
+  #con mentira
+  props <- lapply(niveles_mentira, function(p) mentir(muestra, p))
+  t_caso1[i] <- sum(muestra)
+  t_caso2[i] <- props[[1]]
+  t_caso3[i] <- props[[2]]
+  t_caso4[i] <- props[[3]]
+  #Método Warner
+  muestra_warner <- muestra
+  pregunta <- rbinom(100,1,p)
+  respuesta_final <- numeric(100)
+
+  for(j in 1:100){
+    if(pregunta[j] == "0" & muestra_warner[j] == "0"){
+        respuesta_final[j] <- 1
+        } else if(pregunta[j] == "0" & muestra_warner[j]=="1"){
+        respuesta_final[j] <- 0
+        } else{
+        respuesta_final[j] <- muestra_warner[j]
+     }
+    }
+  t_w[i] <- sum(respuesta_final)
+  
+  #Método Greenberg
+  muestra_greenberg <- muestra
+
+  pregunta_g <- rbinom(100,1,p) #0 pregunta 2, 1 pregunta 1
+  respuesta_final_g <- numeric(100)
+
+  for(k in 1:100){
+    if(pregunta_g[k] == "0"){ 
+      u = runif(1)
+      if(u < 7/12){
+        respuesta_final_g[k] <- 1
+      } else {
+        respuesta_final_g[k] <- 0
+      } 
+    } else {
+        respuesta_final_g[k] <- muestra_greenberg[k]
+      }
+  }
+  t_g[i] <- sum(respuesta_final_g)
+}
+
+
+```
+
+
+```{r fig-grafico8, fig.cap="Distribuciones a posteriori bajo distintos modelos", fig.align="center", fig.height=7, fig.width=10}
+
+colores <- c(
+  "Caso 1: μ = 0" = "seagreen",
+  "Caso 2: μ = 0.25" = "maroon1",
+  "Caso 3: μ = 0.50" = "gold1",
+  "Caso 4: μ = 0.75" = "darkviolet",
+  "Método Greenberg" = "royalblue4",
+  "Método Warner" = "darkorange1"
+)
+
+datos <- c(rep(1, 400), rep(0, 600))
+
+generar_posterior_mentiras <- function(i, mu) {
+  muestra <- as.numeric(sample(unlist(datos), 100, replace = TRUE))
+  pi_grilla <- seq(0, 1, length.out = 200)
+  respuestas_modificadas <- as.numeric(ifelse(muestra == 1 & runif(length(muestra)) < mu, 0, muestra))
+  t <- sum(respuestas_modificadas)
+  posterior <- dbeta(pi_grilla, 1 + t, 1 + 100 - t)
+  tibble(i = i, pi = pi_grilla, posterior = posterior, t = t)
+}
+
+# Generación de posteriors para distintos valores de mu
+generar_y_promediar <- function(mu, nombre_caso) {
+  resultados <- lapply(1:1000, function(i) generar_posterior_mentiras(i, mu))
+  datos <- bind_rows(resultados) %>% mutate(Casos = nombre_caso)
+  promedio <- datos %>%
+    group_by(pi) %>%
+    summarise(posterior = mean(posterior), .groups = "drop") %>%
+    mutate(Casos = nombre_caso, i = "promedio")
+  list(datos = datos, promedio = promedio)
+}
+
+mu_cases <- list(
+  list(mu = 0, nombre = "Caso 1: μ = 0"),
+  list(mu = 0.25, nombre = "Caso 2: μ = 0.25"),
+  list(mu = 0.5, nombre = "Caso 3: μ = 0.50"),
+  list(mu = 0.75, nombre = "Caso 4: μ = 0.75")
+)
+
+mu_results <- lapply(mu_cases, function(x) generar_y_promediar(x$mu, x$nombre))
+datos_mu <- bind_rows(lapply(mu_results, `[[`, "datos"))
+promedios_mu <- bind_rows(lapply(mu_results, `[[`, "promedio"))
+
+# Método Warner
+calculate_posterior_w <- function(i, p, pi_a) {
+  lambda <- p * pi_a + (1 - p) * (1 - pi_a)
+  t <- rbinom(1, 100, lambda)
+  pi_grid <- seq(0, 1, length.out = 200)
+  lambda_grid <- p * pi_grid + (1 - p) * (1 - pi_grid)
+  denominador <- (pbeta(1 - p, t + 1, 100 - t + 1) * beta(t + 1, 100 - t + 1) -
+                    pbeta(p, t + 1, 100 - t + 1) * beta(t + 1, 100 - t + 1)) / (1 - 2 * p)
+  posterior <- lambda_grid^t * (1 - lambda_grid)^(100 - t) / denominador
+  tibble(i = i, pi = pi_grid, posterior = posterior, p = p, t = t)
+}
+
+pi_a <- 0.4
+resultados_w <- lapply(1:1000, function(i) calculate_posterior_w(i, 0.3, pi_a))
+datos_w <- bind_rows(resultados_w) %>% mutate(Casos = "Método Warner")
+posterior_promedio_w <- datos_w %>%
+  group_by(pi) %>%
+  summarise(posterior = mean(posterior), .groups = "drop") %>%
+  mutate(Casos = "Método Warner", i = "promedio")
+
+# Método Greenberg
+generar_posterior_g <- function(i, p) {
+  lambda <- p * 0.4 + (1 - p) * (7/12)
+  t <- rbinom(1, 100, lambda)
+  pi_grilla <- seq(0, 1, length.out = 200)
+  prior_ <- dbeta(pi_grilla, 1, 1)
+  prior <- prior_ / sum(prior_) 
+  likelihood <- dbinom(t, 100, pi_grilla * p + (1 - p) * (7/12))
+  posterior_ <- prior * likelihood
+  posterior <- posterior_ / sum(posterior_)
+  tibble(i = i, pi = pi_grilla, posterior = posterior, p = p, t = t)
+}
+
+resultados_g <- lapply(1:1000, function(i) generar_posterior_g(i, 0.3))
+datos_g <- bind_rows(resultados_g) %>% mutate(Casos = "Método Greenberg")
+posterior_promedio_g <- datos_g %>%
+  group_by(pi) %>%
+  summarise(posterior = mean(posterior), .groups = "drop") %>%
+  mutate(Casos = "Método Greenberg", i = "promedio")
+
+# Unir todo
+datos_todos <- bind_rows(datos_mu, datos_w, datos_g)
+posterior_promedios_todos <- bind_rows(promedios_mu, posterior_promedio_w, posterior_promedio_g)
+
+# Ajuste especial para el método Greenberg
+datos_todos <- datos_todos %>%
+  mutate(posterior = if_else(Casos == "Método Greenberg", posterior * 200, posterior))
+posterior_promedios_todos <- posterior_promedios_todos %>%
+  mutate(posterior = if_else(Casos == "Método Greenberg", posterior * 200, posterior))
+
+niveles_orden <- names(colores)
+datos_todos$Casos <- factor(datos_todos$Casos, levels = niveles_orden)
+posterior_promedios_todos$Casos <- factor(posterior_promedios_todos$Casos, levels = niveles_orden)
+
+# Gráfico final
+ggplot(datos_todos) +
+  geom_line(aes(x = pi, y = posterior, group = i), alpha = 0.3, color = "steelblue") +
+  geom_line(data = posterior_promedios_todos, 
+            aes(x = pi, y = posterior, color = Casos), linewidth = 1.2) +
+  scale_color_manual(values = colores) +
+  geom_vline(xintercept = 0.4, linetype = "dashed", color = "black", linewidth = 1) +
+  facet_wrap(~ Casos, ncol = 3) +
+  coord_cartesian(ylim = c(0, 20)) +
+  labs(
+    x = expression(pi),
+    y = expression("p(" ~ pi ~ "| y)"),
+    color = NULL
+  ) +
+  theme_bw() +
+  theme(
+    plot.title = element_text(hjust = 0.5, size = 18),
+    axis.title.x = element_text(size = 14, face = "bold"),
+    axis.title.y = element_text(size = 14, face = "bold"),
+    axis.text = element_text(size = 12),
+    panel.grid.major = element_blank(),
+    panel.grid.minor = element_blank(),
+    strip.background = element_rect(fill = "steelblue", color = NA),
+    strip.text = element_text(color = "white", size = 12, face = "bold"),
+    legend.position = "none"
+  )
+
+```
+\newpage
+Se puede observar de la @fig-grafico8 que en los casos en los cuales se realiza la pregunta de manera directa, las distribuciones a posteriori del parametro $\pi_a$ presentan menor variabilidad que en los mecanismos de respuesta aleatorizada. Esto se debe a que en estos últimos, además de desconocer el valor del parámetro $\pi_a$, se desconoce la pregunta que originó cada una de las respuestas. Sin embargo, las inferencias en el caso de realizar la pregunta directa son sesgadas, subestimando el valor del parámetro. En los casos de mentira medio y alto casi ninguna de las distribuciones a posteriori incluye al valor de $\pi_a = 0.4$ y en el nivel de mentira bajo son pocas las distribuciones que lo incluye. Además, en los mecanismos de respuesta aleatorizada, las estimaciones son más precisas; ya que si se considera un promedio de las distribuciones a posteriori obtenidas, este está centrado en el valor real del parámetro $\pi_a$. 
+
+Por todo lo observado anteriormente podemos concluir que el método que recomendaríamos para estimar la proporción de alumnos de la escuela que apuestan en línea es alguno de los métodos de respuesta aleatorizada, ya que no conocemos el grado de mentira real y con ellos podemos obtener estimaciones más precisas. Entre el método de Warner y Greenberg, elegimos el primero dado que su variabilidad en las distribuciones a posteriori es menor. Asimismo, es recomendable que la probabilidad de hacer la pregunta 1 ($p$) sea cercana a los extremos para reducir la incertidumbre. En caso de elegir un $p$ cercano a 0, habrá más distribuciones a posteriori que subestiman al parámetro mientras que, cuando $p$ es cercano a 1 se encuentran más cercanas al verdadero valor (@fig-grafico3).
+
+
+
